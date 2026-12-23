@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = 'lp-counter-shell:';
-const cacheName = `${cachePrefix}${self.registration.scope}:v1`;
+const cacheName = `${cachePrefix}${self.registration.scope}:v2`;
 const shell = ['./', './index.html', './manifest.webmanifest', './icon.svg',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const shellURLs = new Set(shell.map(path => new URL(path, self.registration.scope).href));
