@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111415">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <title>Life Point Counter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111415;
+      --ink: #f6f5eb;
+      --muted: #a1a9aa;
+      --line: #303737;
+      font-family: system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; overflow: hidden; overscroll-behavior: none; }
+    body {
+      height: 100vh;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+      touch-action: manipulation;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid #f4f1de; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    .app {
+      width: min(100%, 72rem);
+      height: 100%;
+      margin: auto;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: clamp(8px, 2dvh, 20px);
+    }
+    .topbar, .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark { width: 38px; height: 38px; display: block; }
+    .eyebrow, .footer, .panel-label, .panel-max, .meter-label {
+      font: 650 .625rem/1.2 ui-monospace, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .eyebrow, .footer, .panel-max, .meter-label { color: var(--muted); }
+    h1 { margin: 2px 0 0; font-size: 1.22rem; letter-spacing: -.045em; line-height: 1.05; }
+    .icon-button {
+      min-width: 44px; min-height: 44px; display: grid; place-items: center;
+      background: #1a1e1f; border: 1px solid var(--line); border-radius: 12px;
+    }
+    .icon-button svg { width: 19px; height: 19px; }
+    .board {
+      min-height: 0; display: grid; gap: clamp(8px, 2.5vw, 16px);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .board[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+    .board[data-count="2"][data-layout="facing"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .panel {
+      --accent: #a3f1d3;
+      --tint: #1d3530;
+      --edge: #314d45;
+      min-width: 0; min-height: 0; container-type: inline-size;
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto;
+      gap: clamp(8px, 1.9dvh, 18px);
+      padding: clamp(9px, 3vw, 24px);
+      border: 1px solid var(--edge); border-radius: 20px;
+      background: linear-gradient(155deg, var(--tint), #181c1d 55%);
+    }
+    .panel[data-player="1"] { --accent: #ffc19d; --tint: #392820; --edge: #543b31; }
+    .board[data-count="2"][data-layout="facing"] .panel[data-player="1"] {
+      order: -1;
+      transform: rotate(180deg);
+    }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .panel-label { display: flex; align-items: center; gap: 6px; color: var(--accent); margin: 0; }
+    .player-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+    .panel-index { color: var(--muted); font: .625rem ui-monospace, monospace; }
+    .score {
+      width: 100%; min-height: 0; position: relative; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 2px;
+      user-select: none;
+      border: 1px solid var(--edge); border-radius: 13px;
+      background: radial-gradient(ellipse at 50% 50%, var(--tint), transparent 75%), #14191a;
+    }
+    .score::before, .score::after {
+      content: ""; position: absolute; left: 11px; right: 11px; height: 6px;
+      border-inline: 1px solid var(--accent); opacity: .5; pointer-events: none;
+    }
+    .score::before { top: 10px; }
+    .score::after { bottom: 10px; }
+    .score-value {
+      color: var(--accent); font: 750 min(var(--score-size, 19cqi), 16dvh, 8rem)/.98 ui-monospace, monospace;
+      letter-spacing: -.075em; padding-right: .075em;
+    }
+    .panel-max { white-space: nowrap; letter-spacing: .045em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .meter { height: 4px; border-radius: 99px; background: var(--edge); overflow: hidden; }
+    .meter-fill { display: block; width: var(--level, 100%); height: 100%; border-radius: inherit; background: var(--accent); }
+    .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .step {
+      min-height: clamp(44px, 7dvh, 60px); padding: 0;
+      border: 1px solid var(--edge); border-radius: 9px;
+      background: #1d2222; font: 700 clamp(.88rem, 4.4vw, 1.15rem)/1 ui-monospace, monospace;
+    }
+    .step.positive { background: var(--tint); color: var(--accent); }
+    .step:active, .icon-button:active, .score:active { filter: brightness(1.28); }
+    .footer { letter-spacing: .06em; min-height: 17px; }
+    .footer span:last-child { text-align: right; }
+    .footer b { color: #e9f49a; font-weight: inherit; }
+    dialog {
+      width: min(calc(100% - 24px), 430px); max-height: calc(100% - 24px);
+      border: 1px solid #414a49; border-radius: 22px; background: #1b2021;
+      color: var(--ink); padding: clamp(16px, 5vw, 24px);
+      box-shadow: 0 18px 80px #0008;
+    }
+    dialog::backdrop { background: #090b0cbd; }
+    .settings-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .settings-head h2 { margin: 3px 0 0; font-size: 1.5rem; letter-spacing: -.04em; }
+    .settings-form { display: grid; gap: 16px; }
+    fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+    legend, .max-label { display: block; font-size: .85rem; font-weight: 700; margin-bottom: 7px; }
+    .choices, .presets, .actions { display: flex; gap: 7px; }
+    .choices label { flex: 1; position: relative; display: grid; }
+    .choices input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .choices span, .presets button, .max-input, .action {
+      min-height: 44px; border: 1px solid #465050; border-radius: 9px;
+      background: #222829; color: var(--ink); font-size: .85rem;
+    }
+    .choices span { display: grid; place-items: center; text-align: center; padding: 4px; }
+    .choices input:checked + span, .presets button[aria-pressed="true"] {
+      border-color: #e9f49a; background: #323922; color: #e9f49a;
+    }
+    .choices input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .choices:has(input:disabled) { opacity: .45; }
+    .choices input:disabled { cursor: default; }
+    .presets button, .action { flex: 1; padding-inline: 4px; }
+    .max-input { width: 100%; margin-top: 7px; padding: 0 10px; font-size: 1rem; }
+    .hint { margin: 7px 0 0; color: var(--muted); font-size: .75rem; }
+    .save { background: #e9f49a; border-color: #e9f49a; color: #181d13; font-weight: 750; }
+    @media (max-height: 680px) {
+      .panel { gap: 6px; }
+      .board[data-count="2"][data-layout="facing"] .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .app { gap: 5px; }
+      .panel { padding: 6px 10px; border-radius: 14px; }
+      .board[data-count="2"][data-layout="facing"] .panel {
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .board[data-count="2"][data-layout="facing"] .panel-head { grid-column: 1 / -1; }
+      .board[data-count="2"][data-layout="facing"] .score-value { font-size: min(calc(var(--score-size, 19cqi) / 2), 10dvh); }
+      .board[data-count="2"][data-layout="facing"] .panel-max,
+      .board[data-count="2"][data-layout="facing"] .meter { display: none; }
+      .board[data-count="2"][data-layout="facing"] .controls { align-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-mark" src="./icon.svg" width="38" height="38" alt="">
+        <div><div class="eyebrow">Tabletop scorekeeper</div><h1>Life Point Counter</h1></div>
+      </div>
+      <button class="icon-button" id="open-settings" type="button" aria-label="Settings" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h6m4 0h6M4 12h11m4 0h1M4 18h2m4 0h10"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+      </button>
+    </header>
+    <div class="board" id="board" aria-label="Player scores"></div>
+    <footer class="footer">
+      <span><b>↺</b> Double-tap LP to reset</span>
+      <span id="mode"></span>
+    </footer>
+  </main>
+  <template id="player-template">
+    <section class="panel">
+      <header class="panel-head">
+        <h2 class="panel-label"><span class="player-dot" aria-hidden="true"></span><span class="player-name"></span></h2>
+        <span class="panel-index" aria-hidden="true"></span>
+      </header>
+      <button class="score" type="button">
+        <span class="score-value" aria-live="polite" aria-atomic="true"></span>
+        <span class="panel-max"></span>
+      </button>
+      <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
+      <div class="controls" role="group" aria-label="Adjust life points">
+        <button class="step" type="button" data-step="-10" aria-label="Subtract 10 life points">−10</button>
+        <button class="step" type="button" data-step="-5" aria-label="Subtract 5 life points">−5</button>
+        <button class="step" type="button" data-step="-1" aria-label="Subtract 1 life point">−1</button>
+        <button class="step positive" type="button" data-step="1" aria-label="Add 1 life point">+1</button>
+        <button class="step positive" type="button" data-step="5" aria-label="Add 5 life points">+5</button>
+        <button class="step positive" type="button" data-step="10" aria-label="Add 10 life points">+10</button>
+      </div>
+    </section>
+  </template>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-head">
+      <div><div class="eyebrow">Match setup</div><h2 id="settings-title">Settings</h2></div>
+      <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form class="settings-form" id="settings-form">
+      <fieldset>
+        <legend>Players</legend>
+        <div class="choices">
+          <label><input type="radio" name="players" value="1"><span>1 player</span></label>
+          <label><input type="radio" name="players" value="2"><span>2 players</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="layout-choice">
+        <legend>Table layout</legend>
+        <div class="choices">
+          <label><input type="radio" name="layout" value="side"><span>Side by side</span></label>
+          <label><input type="radio" name="layout" value="facing"><span>Face to face</span></label>
+        </div>
+      </fieldset>
+      <div>
+        <label class="max-label" for="max-lp">Maximum LP</label>
+        <div class="presets" aria-label="Maximum LP presets" role="group">
+          <button type="button" data-max="2000">2,000</button>
+          <button type="button" data-max="4000">4,000</button>
+          <button type="button" data-max="8000">8,000</button>
+          <button type="button" data-max="10000">10,000</button>
+        </div>
+        <input class="max-input" id="max-lp" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required aria-describedby="max-hint">
+        <p class="hint" id="max-hint">Use a preset or enter a whole number. Changing the maximum resets both scores.</p>
+      </div>
+      <div class="actions">
+        <button class="action" id="reset-all" type="button">Reset all LP</button>
+        <button class="action save" type="submit">Save settings</button>
+      </div>
+      <button class="action" id="install-app" type="button" hidden>Install app</button>
+    </form>
+  </dialog>
+  <script>
+    'use strict';
+
+    const storageKey = 'life-point-counter:v1';
+    const defaultMax = 8000;
+    const numberFormat = new Intl.NumberFormat('en-US');
+    const board = document.querySelector('#board');
+    const template = document.querySelector('#player-template');
+    const mode = document.querySelector('#mode');
+    const settings = document.querySelector('#settings');
+    const form = document.querySelector('#settings-form');
+    const layoutChoice = document.querySelector('#layout-choice');
+    const maxInput = document.querySelector('#max-lp');
+    const presets = [...form.querySelectorAll('[data-max]')];
+    const state = loadState();
+
+    function loadState() {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+      const max = Number.isSafeInteger(saved?.max) && saved.max > 0 ? saved.max : defaultMax;
+      return {
+        players: saved?.players === 1 ? 1 : 2,
+        layout: saved?.layout === 'facing' ? 'facing' : 'side',
+        max,
+        points: [0, 1].map(index => {
+          const value = saved?.points?.[index];
+          return Number.isSafeInteger(value) && value >= 0 ? value : max;
+        }),
+      };
+    }
+
+    function persist() {
+      try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
+    }
+
+    function setPoints(index, value) {
+      state.points[index] = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, value));
+      renderScore(index);
+      persist();
+    }
+
+    function resetAll() {
+      state.points.fill(state.max);
+      render();
+      persist();
+    }
+
+    function makePanel(index) {
+      const panel = template.content.firstElementChild.cloneNode(true);
+      const name = panel.querySelector('.player-name');
+      const score = panel.querySelector('.score');
+      let lastTap;
+      panel.dataset.player = index;
+      name.textContent = `Player ${index + 1}`;
+      name.id = `player-${index + 1}`;
+      panel.setAttribute('aria-labelledby', name.id);
+      panel.querySelector('.panel-index').textContent = `0${index + 1}`;
+
+      score.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'touch' || !event.isPrimary) return;
+        const { timeStamp, clientX, clientY } = event;
+        if (lastTap && timeStamp - lastTap.timeStamp <= 350 &&
+            Math.hypot(clientX - lastTap.clientX, clientY - lastTap.clientY) <= 32) {
+          lastTap = undefined;
+          setPoints(index, state.max);
+        } else {
+          lastTap = { timeStamp, clientX, clientY };
+        }
+      });
+      score.addEventListener('pointercancel', () => { lastTap = undefined; });
+      score.addEventListener('dblclick', event => {
+        if (!event.sourceCapabilities?.firesTouchEvents) setPoints(index, state.max);
+      });
+      score.addEventListener('click', event => {
+        if (event.detail === 0) setPoints(index, state.max);
+      });
+      panel.querySelectorAll('[data-step]').forEach(button => {
+        button.addEventListener('click', () => setPoints(index, state.points[index] + Number(button.dataset.step)));
+      });
+      return panel;
+    }
+
+    const panels = [makePanel(0), makePanel(1)];
+    board.append(...panels);
+
+    function renderScore(index) {
+      const panel = panels[index];
+      const value = state.points[index];
+      const formatted = numberFormat.format(value);
+      const max = numberFormat.format(state.max);
+      const score = panel.querySelector('.score');
+      panel.querySelector('.score-value').textContent = formatted;
+      panel.querySelector('.panel-max').textContent = `MAX ${max}`;
+      score.setAttribute('aria-label', `Player ${index + 1}: ${formatted} life points. Activate to reset to ${max}.`);
+      panel.style.setProperty('--score-size', `${Math.min(23, 147 / formatted.length)}cqi`);
+      panel.style.setProperty('--level', `${Math.min(1, value / state.max) * 100}%`);
+    }
+
+    function render() {
+      board.dataset.count = state.players;
+      board.dataset.layout = state.layout;
+      panels[1].hidden = state.players === 1;
+      mode.textContent = state.players === 1 ? 'Solo' : state.layout === 'facing' ? 'Face to face' : 'Side by side';
+      panels.forEach((_, index) => renderScore(index));
+    }
+
+    function syncSettings() {
+      layoutChoice.disabled = form.elements.players.value === '1';
+      presets.forEach(button => {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.max) === maxInput.valueAsNumber));
+      });
+    }
+
+    document.querySelector('#open-settings').addEventListener('click', () => {
+      form.elements.players.value = String(state.players);
+      form.elements.layout.value = state.layout;
+      maxInput.value = state.max;
+      syncSettings();
+      settings.showModal();
+    });
+    document.querySelector('#close-settings').addEventListener('click', () => settings.close());
+    form.elements.players.forEach(input => input.addEventListener('change', syncSettings));
+    maxInput.addEventListener('input', syncSettings);
+    presets.forEach(button => {
+      button.addEventListener('click', () => {
+        maxInput.value = button.dataset.max;
+        syncSettings();
+      });
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const max = maxInput.valueAsNumber;
+      const maxChanged = max !== state.max;
+      state.players = Number(form.elements.players.value);
+      state.layout = form.elements.layout.value;
+      state.max = max;
+      if (maxChanged) resetAll();
+      else {
+        render();
+        persist();
+      }
+      settings.close();
+    });
+    document.querySelector('#reset-all').addEventListener('click', () => {
+      resetAll();
+      settings.close();
+    });
+
+    render();
+
+    const installButton = document.querySelector('#install-app');
+    let installPrompt;
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      installPrompt = event;
+      installButton.hidden = false;
+    });
+    function clearInstallPrompt() {
+      installPrompt = undefined;
+      installButton.hidden = true;
+    }
+    installButton.addEventListener('click', () => {
+      if (!installPrompt) return;
+      const prompt = installPrompt;
+      clearInstallPrompt();
+      settings.close();
+      prompt.prompt();
+    });
+    window.addEventListener('appinstalled', clearInstallPrompt);
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(error => {
+        console.warn('Offline setup failed:', error);
+      });
+    }
+  </script>
+</body>
+</html>

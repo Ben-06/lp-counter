@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Life Point Counter logo</title>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="#111415"/>
+  <rect x="28" y="28" width="456" height="456" rx="100" fill="#1b2021" stroke="#414a49" stroke-width="6"/>
+  <path d="M106 210v-64a40 40 0 0 1 40-40h68" fill="none" stroke="#a3f1d3" stroke-width="16" stroke-linecap="round"/>
+  <path d="M406 302v64a40 40 0 0 1-40 40h-68" fill="none" stroke="#ffc19d" stroke-width="16" stroke-linecap="round"/>
+  <path d="M110 266h74l34-76 64 134 32-58h88" fill="none" stroke="#e9f49a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
