@@ -86,7 +86,6 @@
     .player-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
     .panel-index { color: var(--muted); font: .625rem ui-monospace, monospace; }
     .score {
-      --score-label-space: 16px;
       width: 100%; min-height: 0; position: relative; overflow: hidden; container-type: size;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
       padding: 6px 1px;
@@ -101,10 +100,25 @@
     .score::before { top: 10px; }
     .score::after { bottom: 10px; }
     .score-value {
-      color: var(--accent); font: 750 min(48cqi, calc(177cqi / var(--score-length, 5)), calc(100cqh - var(--score-label-space)))/.98 ui-monospace, monospace;
+      color: var(--accent); font: 750 min(48cqi, calc(177cqi / var(--score-length, 5)), calc(100cqh - 20px))/.98 ui-monospace, monospace;
       letter-spacing: -.075em; padding-right: .075em;
     }
-    .panel-max { white-space: nowrap; letter-spacing: .045em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .score-meta {
+      width: 100%; min-height: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center; gap: 6px; padding-inline: 4px;
+    }
+    .panel-max { justify-self: end; white-space: nowrap; letter-spacing: .045em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .score-delta {
+      justify-self: start; max-width: 100%; padding-inline: 5px; border-radius: 4px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      color: #e9f49a; background: #333921;
+      font: 750 .75rem/16px ui-monospace, monospace;
+      opacity: 0; visibility: hidden; transition: opacity .18s ease-out, visibility .18s;
+    }
+    .score-delta[data-sign="positive"] { color: #a3f1d3; background: #24453a; }
+    .score-delta[data-sign="negative"] { color: #ffb9b0; background: #432a2a; }
+    .score-delta.visible { opacity: 1; visibility: visible; transition: none; }
+    @media (prefers-reduced-motion: reduce) { .score-delta { transition: none; } }
     .meter { height: 4px; border-radius: 99px; background: var(--edge); overflow: hidden; }
     .meter-fill { display: block; width: var(--level, 100%); height: 100%; border-radius: inherit; background: var(--accent); }
     .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
@@ -150,19 +164,20 @@
     .save { background: #e9f49a; border-color: #e9f49a; color: #181d13; font-weight: 750; }
     @media (max-height: 680px) {
       .panel { gap: 6px; }
-      .board[data-count="2"][data-layout="facing"] .controls { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     }
     @media (max-height: 500px) and (orientation: landscape) {
       .app { gap: 5px; }
       .panel { padding: 6px 10px; border-radius: 14px; }
       .board[data-count="2"][data-layout="facing"] .panel {
-        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(min(65%, 289px), 1fr);
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(142px, 40%);
       }
-      .board[data-count="2"][data-layout="facing"] .panel-head { grid-column: 1 / -1; }
-      .board[data-count="2"][data-layout="facing"] .score { --score-label-space: 0px; }
+      .board[data-count="2"][data-layout="facing"] .panel-head { grid-area: 1 / 1; }
+      .board[data-count="2"][data-layout="facing"] .score { grid-area: 2 / 1; padding-block: 3px; }
+      .board[data-count="2"][data-layout="facing"] .score-meta { grid-template-columns: minmax(0, 1fr); }
+      .board[data-count="2"][data-layout="facing"] .score-delta { justify-self: center; }
       .board[data-count="2"][data-layout="facing"] .panel-max,
       .board[data-count="2"][data-layout="facing"] .meter { display: none; }
-      .board[data-count="2"][data-layout="facing"] .controls { align-content: center; }
+      .board[data-count="2"][data-layout="facing"] .controls { grid-area: 1 / 2 / span 2; align-content: center; }
     }
   </style>
 </head>
@@ -191,16 +206,19 @@
       </header>
       <button class="score" type="button">
         <span class="score-value" aria-live="polite" aria-atomic="true"></span>
-        <span class="panel-max"></span>
+        <span class="score-meta">
+          <span class="panel-max"></span>
+          <span class="score-delta" aria-hidden="true"></span>
+        </span>
       </button>
       <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
       <div class="controls" role="group" aria-label="Adjust life points">
         <button class="step" type="button" data-step="-10" aria-label="Subtract 10 life points">−10</button>
         <button class="step" type="button" data-step="-5" aria-label="Subtract 5 life points">−5</button>
         <button class="step" type="button" data-step="-1" aria-label="Subtract 1 life point">−1</button>
-        <button class="step positive" type="button" data-step="1" aria-label="Add 1 life point">+1</button>
-        <button class="step positive" type="button" data-step="5" aria-label="Add 5 life points">+5</button>
         <button class="step positive" type="button" data-step="10" aria-label="Add 10 life points">+10</button>
+        <button class="step positive" type="button" data-step="5" aria-label="Add 5 life points">+5</button>
+        <button class="step positive" type="button" data-step="1" aria-label="Add 1 life point">+1</button>
       </div>
     </section>
   </template>
@@ -280,12 +298,41 @@
     }
 
     function setPoints(index, value) {
+      const previous = state.points[index];
       state.points[index] = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, value));
       renderScore(index);
       persist();
+      return state.points[index] - previous;
+    }
+
+    function clearBuffer(index, fade = false) {
+      const buffer = buffers[index];
+      clearTimeout(buffer.timeout);
+      buffer.total = 0;
+      buffer.badge.classList.remove('visible');
+      if (!fade) buffer.badge.textContent = '';
+    }
+
+    function adjustPoints(index, step) {
+      const delta = setPoints(index, state.points[index] + step);
+      if (!delta) return;
+      const buffer = buffers[index];
+      clearTimeout(buffer.timeout);
+      buffer.total += delta;
+      const sign = buffer.total > 0 ? '+' : buffer.total < 0 ? '−' : '±';
+      buffer.badge.dataset.sign = buffer.total > 0 ? 'positive' : buffer.total < 0 ? 'negative' : 'neutral';
+      buffer.badge.textContent = sign + numberFormat.format(Math.abs(buffer.total));
+      buffer.badge.classList.add('visible');
+      buffer.timeout = setTimeout(() => clearBuffer(index, true), 2000);
+    }
+
+    function resetPoints(index) {
+      clearBuffer(index);
+      setPoints(index, state.max);
     }
 
     function resetAll() {
+      buffers.forEach((_, index) => clearBuffer(index));
       state.points.fill(state.max);
       render();
       persist();
@@ -308,25 +355,26 @@
         if (lastTap && timeStamp - lastTap.timeStamp <= 350 &&
             Math.hypot(clientX - lastTap.clientX, clientY - lastTap.clientY) <= 32) {
           lastTap = undefined;
-          setPoints(index, state.max);
+          resetPoints(index);
         } else {
           lastTap = { timeStamp, clientX, clientY };
         }
       });
       score.addEventListener('pointercancel', () => { lastTap = undefined; });
       score.addEventListener('dblclick', event => {
-        if (!event.sourceCapabilities?.firesTouchEvents) setPoints(index, state.max);
+        if (!event.sourceCapabilities?.firesTouchEvents) resetPoints(index);
       });
       score.addEventListener('click', event => {
-        if (event.detail === 0) setPoints(index, state.max);
+        if (event.detail === 0) resetPoints(index);
       });
       panel.querySelectorAll('[data-step]').forEach(button => {
-        button.addEventListener('click', () => setPoints(index, state.points[index] + Number(button.dataset.step)));
+        button.addEventListener('click', () => adjustPoints(index, Number(button.dataset.step)));
       });
       return panel;
     }
 
     const panels = [makePanel(0), makePanel(1)];
+    const buffers = panels.map(panel => ({ badge: panel.querySelector('.score-delta'), total: 0 }));
     board.append(...panels);
 
     function renderScore(index) {
