@@ -9,7 +9,7 @@ Open the app from an **HTTPS** address in your phone’s browser while online:
 - **Android / Chrome:** Open the app’s **Settings → Install app** if shown, or open Chrome’s **⋮ → Install app** or **Add to Home screen** and follow the prompt.
 - **iPhone / Safari:** Tap **Share → Add to Home Screen**, enable **Open as Web App** if offered, then tap **Add**.
 
-Launch it from the home-screen icon. After the first successful online load, it also works offline. No server connection is needed to count points or save scores.
+Launch it from the home-screen icon. After the first successful online load, it also works offline. Updates are checked when you open the app or return to it while online; you do not need to reinstall. If you installed an older version, your browser may need another online launch to pick up automatic updates for the first time. No server connection is needed to count points or save scores.
 
 ## Run locally or host
 

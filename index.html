@@ -415,9 +415,23 @@
     window.addEventListener('appinstalled', clearInstallPrompt);
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      navigator.serviceWorker.register('./sw.js').catch(error => {
-        console.warn('Offline setup failed:', error);
+      const workers = navigator.serviceWorker;
+      let hadController = Boolean(workers.controller);
+      let reloading = false;
+      workers.addEventListener('controllerchange', () => {
+        if (hadController && workers.controller && !reloading) {
+          reloading = true;
+          location.reload();
+        }
+        hadController = Boolean(workers.controller);
       });
+      workers.register('./sw.js', { updateViaCache: 'none' }).then(registration => {
+        const checkForUpdate = () => registration.update().catch(() => {});
+        checkForUpdate();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        });
+      }).catch(error => console.warn('Offline setup failed:', error));
     }
   </script>
 </body>
